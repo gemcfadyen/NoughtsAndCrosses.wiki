@@ -1,6 +1,6 @@
 Sample gist:
 
-
+{code}
    public class Game {
         private Player[] players = new Player[] { new HumanPlayer(X), new AutomatedPlayer(O) };
         private Grid grid;
@@ -57,3 +57,5 @@ Sample gist:
             return NO_WINNING_SYMBOL;
         }
     }
+
+{code}
