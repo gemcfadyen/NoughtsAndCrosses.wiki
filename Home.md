@@ -19,11 +19,6 @@ public class Game {
             return new CommandPrompt(bufferedReader, bufferedWriter);
         }
 
-        public static void main(String[] args) {
-            Game game = new Game();
-            game.play();
-        }
-
         public void play() {
             initialiseGridToSpecifiedDimension();
 
