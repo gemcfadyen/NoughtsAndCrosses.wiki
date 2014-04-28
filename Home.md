@@ -1,7 +1,4 @@
-Sample gist:
-
-{code}
-   public class Game {
+public class Game {
         private Player[] players = new Player[] { new HumanPlayer(X), new AutomatedPlayer(O) };
         private Grid grid;
         private Prompt commandPrompt;
@@ -57,5 +54,3 @@ Sample gist:
             return NO_WINNING_SYMBOL;
         }
     }
-
-{code}
