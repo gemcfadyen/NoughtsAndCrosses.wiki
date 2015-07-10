@@ -1,231 +1,3 @@
-package tictactoe.player;
-
-import tictactoe.Symbol;
-import tictactoe.grid.Cell;
-import tictactoe.grid.Grid;
-import tictactoe.grid.status.GameStatus;
-import tictactoe.player.gameplan.Block;
-import tictactoe.player.gameplan.GamePlan;
-import tictactoe.player.gameplan.TakeCentreMove;
-import tictactoe.player.gameplan.TakeVacantCell;
-import tictactoe.player.gameplan.cornermoves.TakeEmptyCorner;
-import tictactoe.player.gameplan.cornermoves.TakeOppositeCornerToOpponent;
-import tictactoe.player.gameplan.cornermoves.TopLeftCorner;
-import tictactoe.player.gameplan.forking.BlockOpponentFormingCornerTrapFork;
-import tictactoe.player.gameplan.forking.BlockOpponentFormingForksInRows;
-import tictactoe.player.gameplan.forking.ForkFormationFromBottomRowWhenCentreIsVacant;
-import tictactoe.player.gameplan.forking.ForkFormationFromTopRowWhenCentreIsVacant;
-import tictactoe.player.gameplan.forking.ForkFormationInDiagonalsWhenCentreIsVacant;
-import tictactoe.player.gameplan.forking.ForkFormationInVerticalRowsWhenCentreIsVacant;
-import tictactoe.player.gameplan.forking.ForkFormationWhenCentreCellIsOccupied;
-import tictactoe.player.gameplan.winningmoves.TakeWinningMove;
-import tictactoe.prompt.Prompt;
-
-import java.util.ArrayList;
-import java.util.List;
-
-import static com.google.common.collect.Lists.newArrayList;
-
-public class AutomatedPlayer implements Player {
-    private static final int NO_WINNING_MOVE = -1;
-
-    private final Symbol symbol;
-    private final GamePlan[] orderedGamePlan;
-    private final Prompt prompt;
-
-    public AutomatedPlayer(Symbol symbol, Prompt prompt) {
-        this.symbol = symbol;
-        this.prompt = prompt;
-        this.orderedGamePlan = orderedGamePlan();
-    }
-
-    private int calculateScore(Grid grid) {
-        GameStatus gameStatus = grid.evaluateWinningStatus();
-
-        if (gameStatus.hasWinner()) {
-            if (gameStatus.winningSymbol() == symbol) {
-                System.out.println("AI Wins");
-                return 10;
-            } else {
-                System.out.println("Opponent Wins");
-                return -10;
-            }
-        }
-        System.out.println("Draw");
-        return 0;
-    }
-
-    private Symbol opponent() {
-        if (symbol.equals(Symbol.X)) {
-            return Symbol.O;
-        } else {
-            return Symbol.X;
-        }
-    }
-
-    private Score minimax(Grid grid, int depth, boolean maxPlayer) {
-        List<Cell> possibleMoves = grid.getVacantCells();
-        List<Score> scores = newArrayList();
-        GameStatus gameStatus = grid.evaluateWinningStatus();
-        if (depth == 0 || gameStatus.hasWinner()) {
-            int score = calculateScore(grid);
-            System.out.println("score on end state is " + score);
-
-            return new Score(-1, score);
-        }
-
-        if (maxPlayer) {
-
-            int bestValue = -100;
-            for (Cell cell : possibleMoves) {
-                grid.update(cell.getOffset(), symbol);
-                Score score = minimax(grid, depth - 1, false);
-                bestValue = Math.max(bestValue, score.getScore());
-                System.out.println("Automated: Move " + cell.getOffset() + " scores " + bestValue);
-                prompt.display(grid.rows());
-                grid.resetCellAfterMinMax(cell.getOffset(), Symbol.VACANT);
-                scores.add(new Score(cell.getOffset(), bestValue));
-            }
-        } else {
-            int bestValue = 100;
-            for (Cell cell : possibleMoves) {
-                grid.update(cell.getOffset(), opponent());
-                Score score = minimax(grid, depth - 1, true);
-
-                bestValue = Math.min(bestValue, score.getScore());
-                System.out.println("Opponent: Move " + cell.getOffset() + " scores " + bestValue);
-                prompt.display(grid.rows());
-
-                grid.resetCellAfterMinMax(cell.getOffset(), Symbol.VACANT);
-                scores.add(new Score(cell.getOffset(), bestValue));
-
-            }
-        }
-
-        System.out.println("scores is: ");
-        Score starting = scores.get(0);
-        if (maxPlayer) {
-            for (Score score : scores) {
-                if (score.getScore() > starting.getScore()) {
-                    starting = score;
-                }
-                System.out.println("offset: " + score.getPosition());
-                System.out.println("score: " + score.getScore());
-            }
-        } else {
-            for (Score score : scores) {
-                if (score.getScore() < starting.getScore()) {
-                    starting = score;
-                }
-                System.out.println("offset: " + score.getPosition());
-                System.out.println("score: " + score.getScore());
-            }
-        }
-        return starting;
-//        throw new NoMovesAvailableException("No moves available for player");
-    }
-
-    @Override
-    public int nextMoveOn(Grid grid) {
-        List<Cell> possibleMoves = grid.getVacantCells();
-        Score score = minimax(grid, possibleMoves.size(), true);
-
-        System.out.println("After algo the grid is");
-        prompt.display(grid.rows());
-        return score.getPosition();
-
-        /**
-         *
-         *
-         * function minimax(node, depth, maximizingPlayer)
-
-         if depth = 0 or node is a terminal node -- IF THE GAME IS OVER
-         return the heuristic value of node   -- RETURN THE SCORE FROM AUTOMATED PLAYERS PERSPECTIVE
-
-         -- GET ALL POSSIBLE GAME STATES
-
-         if maximizingPlayer   -- IF AUTOMATED PLAYER
-         bestValue := -∞
-         for each child of node -- FOR EACH GAME STATE
-         val := minimax(child, depth - 1, FALSE)
-         bestValue := max(bestValue, val)
-         return bestValue
-         else
-         bestValue := +∞
-         for each child of node
-         val := minimax(child, depth - 1, TRUE)
-         bestValue := min(bestValue, val)
-         return bestValue
-
-         */
-
-//        for (GamePlan gamePlan : orderedGamePlan) {
-//            int move = gamePlan.execute(grid, symbol);
-//            if (move != NO_WINNING_MOVE) {
-//                prompt.display(symbol, move);
-//                return move;
-//            }
-//        }
-
-//        throw new NoMovesAvailableException("No moves available for player");
-    }
-
-    @Override
-    public Symbol getSymbol() {
-        return symbol;
-    }
-
-    private GamePlan[] orderedGamePlan() {
-        return new GamePlan[]{
-                new TakeWinningMove(),
-                new Block(new TakeWinningMove()),
-
-                new TopLeftCorner(),
-
-                new ForkFormationWhenCentreCellIsOccupied(),
-                new ForkFormationFromTopRowWhenCentreIsVacant(),
-                new ForkFormationInVerticalRowsWhenCentreIsVacant(),
-                new ForkFormationFromBottomRowWhenCentreIsVacant(),
-                new ForkFormationInDiagonalsWhenCentreIsVacant(),
-
-                new TakeCentreMove(),
-                new TakeOppositeCornerToOpponent(),
-
-                new BlockOpponentFormingCornerTrapFork(),
-                new BlockOpponentFormingForksInRows(),
-
-                new TakeEmptyCorner(),
-                new TakeVacantCell()
-        };
-    }
-}
-
-class NoMovesAvailableException extends RuntimeException {
-
-    public NoMovesAvailableException(String message) {
-        super(message);
-    }
-}
-
-class Score {
-    private int position;
-    private int score;
-
-    public Score(int position, int score) {
-        this.position = position;
-        this.score = score;
-    }
-
-    public int getPosition() {
-        return position;
-    }
-
-    public int getScore() {
-        return score;
-    }
-
-}
-
 test
 ----
 package tictactoe.player;
@@ -258,111 +30,184 @@ public class AutomatedPlayerTest {
     }
 
     @Test
-    public void takesWinningHorizontalMoveInTopRow() {
+    public void takesWinningMoveInTopRow() {
         Grid grid = new Grid(
-                aRowBuilder().withHorizontalRow(VACANT, X, X, 0).build(),
-                aRowBuilder().withHorizontalRow(O, VACANT, O, NUMBER_OF_CELLS_IN_ROW).build(),
-                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
+                aRowBuilder().withHorizontalRow(X, X, VACANT, 0).build(),
+                aRowBuilder().withHorizontalRow(O, VACANT, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, O, BOTTOM_ROW_OFFSET).build()
         );
 
-        assertThat(automatedPlayer.nextMoveOn(grid), is(0));
-
+        assertThat(automatedPlayer.nextMoveOn(grid), is(2));
     }
 
     @Test
-    public void blocksOpponentFromWinningInTopRow() {
-        Grid grid = new Grid(
-                aRowBuilder().withHorizontalRow(O, VACANT, O, 0).build(),
-                aRowBuilder().withHorizontalRow(VACANT, X, X, NUMBER_OF_CELLS_IN_ROW).build(),
-                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
-        );
-
-        assertThat(automatedPlayer.nextMoveOn(grid), is(1));
-
-    }
-
-    @Test
-    public void openingMove() {
-        Grid grid = new Grid(
-                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, 0).build(),
-                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
-                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
-        );
-
-        assertThat(automatedPlayer.nextMoveOn(grid), is(7));
-    }
-
-    @Test
-    public void takesWinningVerticalMoveInMiddleColumn() {
-        Grid grid = new Grid(
-                aRowBuilder().withHorizontalRow(O, X, O, 0).build(),
-                aRowBuilder().withHorizontalRow(O, X, X, NUMBER_OF_CELLS_IN_ROW).build(),
-                aRowBuilder().withHorizontalRow(X, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
-        );
-
-        assertThat(automatedPlayer.nextMoveOn(grid), is(7));
-
-    }
-
-    @Test
-    public void blocksOpponentWinningInMiddleColumn() {
-        Grid grid = new Grid(
-                aRowBuilder().withHorizontalRow(X, O, VACANT, 0).build(),
-                aRowBuilder().withHorizontalRow(O, O, X, NUMBER_OF_CELLS_IN_ROW).build(),
-                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
-        );
-
-        assertThat(automatedPlayer.nextMoveOn(grid), is(7));
-
-    }
-
-    @Test
-    public void takesWinningMoveDiagonally() {
-        Grid grid = new Grid(
-                aRowBuilder().withHorizontalRow(X, O, VACANT, 0).build(),
-                aRowBuilder().withHorizontalRow(X, X, O, NUMBER_OF_CELLS_IN_ROW).build(),
-                aRowBuilder().withHorizontalRow(O, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
-        );
-
-        assertThat(automatedPlayer.nextMoveOn(grid), is(8));
-
-    }
-
-    @Test
-    public void blocksOpponentFromWinningDiagonally() {
+    public void takesWinningMoveInMiddleRow() {
         Grid grid = new Grid(
                 aRowBuilder().withHorizontalRow(VACANT, VACANT, O, 0).build(),
-                aRowBuilder().withHorizontalRow(X, O, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, X, X, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, O, VACANT, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(3));
+    }
+
+
+    @Test
+    public void takesWinningMoveInBottomRow() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, O, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, O, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(X, VACANT, X, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(7));
+    }
+
+
+    @Test
+    public void takesWinningMoveInLeftColumn() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(X, O, O, 0).build(),
+                aRowBuilder().withHorizontalRow(X, VACANT, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
                 aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
         );
 
         assertThat(automatedPlayer.nextMoveOn(grid), is(6));
-
     }
 
     @Test
-    public void takesBlockingMove() {
+    public void takesWinningMoveInMiddleColumn() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(O, VACANT, VACANT, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, X, O, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, X, VACANT, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(1));
+    }
+
+    @Test
+     public void takesWinningMoveInRightColumn() {
         Grid grid = new Grid(
                 aRowBuilder().withHorizontalRow(VACANT, VACANT, X, 0).build(),
-                aRowBuilder().withHorizontalRow(O, VACANT, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
-                aRowBuilder().withHorizontalRow(O, X, VACANT, BOTTOM_ROW_OFFSET).build()
+                aRowBuilder().withHorizontalRow(VACANT, O, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(O, VACANT, X, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(5));
+    }
+
+    @Test
+    public void takesWinningMoveInForwardDiagonal() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(VACANT, O, X, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(X, VACANT, O, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(4));
+    }
+
+    @Test
+    public void takesWinningMoveInBackDiagonal() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(VACANT, O, VACANT, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, X, O, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, X, BOTTOM_ROW_OFFSET).build()
         );
 
         assertThat(automatedPlayer.nextMoveOn(grid), is(0));
-
     }
 
     @Test
-    public void takesBlockingMoveDiagonally() {
+    public void blocksOpponentsWinInLeftVerticalColumn() {
         Grid grid = new Grid(
-                aRowBuilder().withHorizontalRow(VACANT, X, VACANT, 0).build(),
+                aRowBuilder().withHorizontalRow(O, VACANT, VACANT, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, X, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(O, X, VACANT, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(3));
+    }
+
+    @Test
+    public void blocksOpponentsWinInMiddleVerticalColumn() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(X, VACANT, VACANT, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, O, X, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, O, VACANT, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(1));
+    }
+
+    @Test
+    public void blocksOpponentsWinInRightVerticalColumn() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(X, X, O, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, O, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(8));
+    }
+
+    @Test
+    public void blocksOpponentsWinInTopRow() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(O, VACANT, O, 0).build(),
+                aRowBuilder().withHorizontalRow(X, VACANT, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, X, VACANT, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(1));
+    }
+
+    @Test
+    public void blocksOpponentsMoveInBottomRow() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, X, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, X, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(O, VACANT, O, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(7));
+    }
+
+    @Test
+    public void blocksOpponentsWinInMiddleRow() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(X, VACANT, VACANT, 0).build(),
+                aRowBuilder().withHorizontalRow(O, O, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(X, VACANT, VACANT, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(5));
+    }
+
+    @Test
+    public void blocksOpponentsWinInBackDiagonal() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(O, X, X, 0).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
+                aRowBuilder().withHorizontalRow(VACANT, VACANT, O, BOTTOM_ROW_OFFSET).build()
+        );
+
+        assertThat(automatedPlayer.nextMoveOn(grid), is(4));
+    }
+
+    @Test
+    public void blocksOpponentsWinInForwardDiagonal() {
+        Grid grid = new Grid(
+                aRowBuilder().withHorizontalRow(X, VACANT, VACANT, 0).build(),
                 aRowBuilder().withHorizontalRow(VACANT, O, VACANT, NUMBER_OF_CELLS_IN_ROW).build(),
                 aRowBuilder().withHorizontalRow(O, X, VACANT, BOTTOM_ROW_OFFSET).build()
         );
 
         assertThat(automatedPlayer.nextMoveOn(grid), is(2));
-
     }
-
 }
 
+
+player
+------
