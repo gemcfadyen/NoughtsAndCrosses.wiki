@@ -12,6 +12,19 @@ public class IsInGridBoundary implements InputValidator {
     }
 }
 
+Grid
+=====
+
+ private Row determineRowFrom(int index) {
+        if (index < NUMBER_OF_CELLS_IN_ROW  + 1) {
+            return topRow;
+        }
+        if (index <= BOTTOM_ROW_OFFSET - 1  + 1) {
+            return middleRow;
+        }
+        return bottomRow;
+    }
+
 RandomCellPlayer
 -----------------
     private int generateRandomCellOffsetWithinRange() {
@@ -76,4 +89,3 @@ public final class RowBuilder {
         return new Row(cells);
     }
 }
-
