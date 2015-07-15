@@ -655,3 +655,30 @@ Game
         }
         prompt.displayGameOver();
     }
+
+GridFactory
+------------
+
+public class GridFactory {
+    private static final int STARTING_INDEX = 0;
+
+    public static Grid createEmptyGrid() {
+        return new Grid(withCells(VACANT, VACANT, VACANT, VACANT, VACANT, VACANT, VACANT, VACANT, VACANT));
+    }
+
+    public static Grid createGridWith(Symbol... symbols) {
+        return new Grid(withCells(symbols));
+
+    }
+
+    private static List<Cell> withCells(Symbol... symbols) {
+        List<Cell> cells = Lists.newArrayList();
+        int offset = 0;
+        for (Symbol symbol : symbols) {
+            cells.add(new Cell(symbol, offset));
+            offset++;
+        }
+
+        return cells;
+    }
+}
